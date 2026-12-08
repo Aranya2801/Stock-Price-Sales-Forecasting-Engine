@@ -1,600 +1,332 @@
-<div align="center">
+# Stock price and sales forecasting engine
 
-# 🚀 Stock Price & Sales Forecasting Engine
+Most forecasting projects train several models and then pick or blend them by
+their recent accuracy ("adaptive ensembles"). The forecasting literature has a
+well-known awkward result here: a plain average of the models is very hard to
+beat, and weighting by past performance often makes things worse. This is
+called the forecast combination puzzle.
 
-<img src="banner.png" alt="Project Banner" width="100%"/>
+I wanted to see when the puzzle holds and when it doesn't, so this repo runs
+the same pipeline on two very different problems:
 
-### *Enterprise-Grade AI Forecasting Platform for Financial Markets & Business Intelligence*
+- daily prices of 18 large-cap stocks, 2012 to December 2026 (hard to forecast at all)
+- weekly sales of 45 Walmart stores, 2011 to 2012 (strong seasonality, easy to beat a naive guess)
 
-[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.3+-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org)
-[![TensorFlow](https://img.shields.io/badge/TensorFlow-2.16+-FF6F00?style=for-the-badge&logo=tensorflow&logoColor=white)](https://tensorflow.org)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://docker.com)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-336791?style=for-the-badge&logo=postgresql&logoColor=white)](https://postgresql.org)
-[![Redis](https://img.shields.io/badge/Redis-7+-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io)
-[![MLflow](https://img.shields.io/badge/MLflow-2.13+-0194E2?style=for-the-badge&logo=mlflow&logoColor=white)](https://mlflow.org)
+Each problem gets seven models, seven ways of combining them, and five ways
+of putting a 90% interval around the forecast. All of it is a walk-forward
+backtest: every forecast uses only data available on the day it was made.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
-[![CI/CD](https://img.shields.io/badge/CI%2FCD-GitHub_Actions-2088FF?style=for-the-badge&logo=github-actions&logoColor=white)](https://github.com/features/actions)
-[![Coverage](https://img.shields.io/badge/Coverage-92%25-brightgreen?style=for-the-badge)](tests/)
-[![Code Style](https://img.shields.io/badge/Code_Style-Black-000000?style=for-the-badge)](https://black.readthedocs.io)
-[![Research](https://img.shields.io/badge/Level-Research_Grade-blueviolet?style=for-the-badge)]()
-[![Stars](https://img.shields.io/github/stars/yourusername/Stock-Price-Sales-Forecasting-Engine?style=for-the-badge)](https://github.com)
+What came out of it:
 
----
+1. For the stocks, no model beats the random walk (tomorrow's price = today's) by a
+   margin a Diebold-Mariano test can detect. The equal-weight average comes
+   closest, with 1.5% lower MSE at 21 days (p = 0.16). LightGBM and "pick the
+   model that did best recently" are significantly *worse* than the average.
+2. For sales, a global LightGBM that learns corrections to a seasonal naive
+   forecast cuts the scaled MSE by 5 to 13% at 1 to 4 weeks. Here
+   inverse-MSE weighting beats the equal average by 14 to 33%, because the
+   pool contains three models that are three to six times worse than the rest.
+3. Both results fit one picture. A Monte Carlo
+   ([scripts/simulate_combination.py](scripts/simulate_combination.py)) shows
+   that estimated weights only pay off once the models differ a lot in skill,
+   and the measured skill spread of the two datasets lands on the
+   predicted side of that line.
+4. Gaussian bands and plain conformal bands look fine on
+   average (90 to 92% coverage) but miss badly in stress periods: 71 to 76%
+   coverage on days when the VIX is above 30, 74 to 78% in holiday weeks.
+   Calibrating separately inside each regime (Mondrian conformal) brings
+   that back to 87 to 92% at no cost in normal periods.
 
-**[📊 Live Demo](https://demo.forecasting-engine.ai)** • **[📖 Documentation](docs/)** • **[🐛 Report Bug](issues/)** • **[💡 Request Feature](issues/)**
+![Skill of every model and combination against the naive baseline](results/figures/skill_vs_baseline.png)
 
-</div>
+> A note on history: an earlier version of this README described a much
+> bigger platform (FastAPI backend, Temporal Fusion Transformer, FinBERT, an
+> LLM copilot, Docker/Grafana) with benchmark tables, but that code was never
+> in the repository and the numbers did not come from any run. I removed all
+> of it. Every number below is produced by the code here and can be
+> regenerated with `make results`.
 
----
+## Data
 
-## 📋 Table of Contents
-
-- [Project Overview](#-project-overview)
-- [Research Highlights](#-research-highlights)
-- [Architecture](#-architecture)
-- [Features](#-features)
-- [Technology Stack](#-technology-stack)
-- [Performance Benchmarks](#-performance-benchmarks)
-- [Quick Start](#-quick-start)
-- [Installation](#-installation)
-- [Dataset Guide](#-dataset-guide)
-- [API Documentation](#-api-documentation)
-- [Dashboard](#-dashboard)
-- [MLOps Pipeline](#-mlops-pipeline)
-- [Deployment](#-deployment)
-- [Testing](#-testing)
-- [Roadmap](#-roadmap)
-- [Contributing](#-contributing)
-- [License](#-license)
-
----
-
-## 🎯 Project Overview
-
-**Stock Price & Sales Forecasting Engine** is a **production-grade, research-level AI platform** that combines state-of-the-art deep learning, ensemble methods, and generative AI to deliver institutional-quality financial forecasting and business intelligence.
-
-This platform powers:
-- 📈 **Multi-horizon stock price prediction** (day/week/month/quarter)
-- 💰 **Enterprise sales forecasting** at scale
-- 🤖 **AI ensemble system** with 7+ models including TFT, LSTM, GRU, XGBoost
-- 🧠 **Explainable AI** with SHAP & LIME interpretations
-- ⚠️ **Risk analytics** with VaR, CVaR, Sharpe & Sortino ratios
-- 📰 **NLP sentiment engine** using FinBERT for financial news
-- 💬 **Generative AI Financial Copilot** for natural language Q&A
-- 🔍 **Anomaly detection** for market crashes & revenue drops
-- 📊 **Portfolio optimization** using Modern Portfolio Theory
-
-> **Research Note:** This system implements novel **Adaptive Weighted Ensemble Learning** where model weights dynamically adjust based on rolling validation performance, a technique inspired by recent NeurIPS and ICML publications in time-series forecasting.
-
----
-
-## 🔬 Research Highlights
-
-| Innovation | Description | Inspiration |
+| | Stocks | Sales |
 |---|---|---|
-| **Adaptive Ensemble Weighting** | Dynamic model weights based on rolling MAE/RMSE | NeurIPS 2023 |
-| **Temporal Fusion Transformer** | Multi-horizon attention-based forecasting | Google Research |
-| **FinBERT Sentiment Integration** | Financial NLP signals fused into price models | ProsusAI |
-| **Regime-Aware LSTM** | Market regime detection before forecasting | Two Sigma |
-| **Hierarchical Sales Forecasting** | Bottom-up reconciliation across store/item levels | Amazon Research |
-| **Monte Carlo CVaR Optimization** | Risk-adjusted portfolio construction | JP Morgan Quant |
+| Series | AAPL, MSFT, NVDA, GOOG, META, TSLA, NFLX, ADBE, CRM, INTU, ACN, QCOM, LRCX, TSM, SAP, RMD, DELL, UBER | 45 Walmart stores |
+| Frequency | trading days | weeks |
+| History | 2008 to 2026-12-04 (later for META, TSLA, DELL, UBER) | 2010-02-05 to 2012-10-26 |
+| Forecast origins | every 5th trading day from 2012-01-03: 752 origins | every week from 2011-05-13: 77 origins |
+| Horizons | 1, 5, 21 days | 1 to 8 weeks |
+| Extra inputs | VIX (log level and 5-day change) | holiday flag and week of year of the target week |
+| Source | [Pubmarks datasets](https://github.com/Pubmarks/datasets) (split-adjusted), yfinance as fallback; VIX from [datasets/finance-vix](https://github.com/datasets/finance-vix) | Kaggle "Walmart Dataset" (the same file is mirrored on GitHub; see `src/fcengine/data.py`) |
 
----
+Everything is modelled in logs, so an error of 0.02 is roughly 2%. The raw
+CSVs are in `data/raw/` so the results can be reproduced without a network.
 
-## 🏗️ Architecture
+## Method
 
-```mermaid
-graph TB
-    subgraph "Data Layer"
-        A[Yahoo Finance API] --> D[Data Ingestion Service]
-        B[Alpha Vantage] --> D
-        C[Finnhub WebSocket] --> D
-        E[Walmart/Rossmann CSV] --> D
-        F[FRED Macro Data] --> D
-        D --> G[(PostgreSQL TimescaleDB)]
-        D --> H[(Redis Cache)]
-    end
+### Models
 
-    subgraph "ML Pipeline"
-        G --> I[Feature Engineering]
-        I --> J[LSTM/GRU Models]
-        I --> K[Temporal Fusion Transformer]
-        I --> L[XGBoost/LightGBM/CatBoost]
-        I --> M[Prophet/SARIMA]
-        J & K & L & M --> N[Adaptive Ensemble Layer]
-        N --> O[Prediction Store]
-    end
+| Name | Type | What it does |
+|---|---|---|
+| `naive` | local | random walk: last observed value |
+| `snaive` | local, sales only | same week last year, shifted by the change in level over the last 4 weeks |
+| `drift` | local, stocks only | random walk plus the average daily change of the past year |
+| `ets` | local | Holt's linear trend with damping (statsmodels) |
+| `theta` | local | Theta method (Assimakopoulos & Nikolopoulos, 2000) |
+| `ridge` | global | ridge regression on pooled features from all series |
+| `lgbm` | global | LightGBM with Huber loss, same features |
+| `mlp` | global | two-layer MLP on the last 60 (stocks) or 26 (sales) scaled changes plus the same features; one network predicts all horizons |
 
-    subgraph "Intelligence Layer"
-        P[Financial News] --> Q[FinBERT Sentiment]
-        Q --> R[Sentiment Signals]
-        R --> N
-        S[LangChain AI Copilot] --> T[OpenAI/Anthropic]
-    end
+"Global" means one model is trained on all series together. The global models
+predict a correction to a base forecast, in units of the series' recent
+volatility: the random walk for stocks, the seasonal naive for sales. My first
+version predicted the raw change instead. For Walmart that was a disaster
+(LightGBM ended up 3x worse than seasonal naive), because with barely two
+years of data the model never sees enough Christmases to learn the spike from
+scratch. Learning the correction fixed it.
 
-    subgraph "Risk & Portfolio"
-        O --> U[VaR/CVaR Calculator]
-        O --> V[Efficient Frontier]
-        V --> W[Monte Carlo Simulator]
-        U --> X[Risk Dashboard]
-    end
+Global models are refitted every 63 trading days (stocks) or every 4 weeks
+(sales, 8 for the MLP), using only rows whose target date is on or before the
+origin.
 
-    subgraph "API Gateway"
-        Y[FastAPI + JWT Auth] --> Z[REST Endpoints]
-        Y --> AA[WebSocket Streams]
-        Y --> AB[GraphQL Optional]
-    end
+### Combinations
 
-    subgraph "Observability"
-        AC[Prometheus Metrics] --> AD[Grafana Dashboards]
-        AE[MLflow Tracking] --> AF[Model Registry]
-    end
+All of them use the same model pool and only errors that were already
+observed at the origin. For a 21-day forecast that means the newest error a
+combiner can learn from is three weeks old.
 
-    subgraph "Frontend"
-        AG[Streamlit Premium Dashboard]
-        AG --> AH[Executive View]
-        AG --> AI[Stock Forecaster]
-        AG --> AJ[Sales Forecaster]
-        AG --> AK[Portfolio Builder]
-        AG --> AL[AI Copilot Chat]
-    end
+| Name | Weights |
+|---|---|
+| `mean`, `median` | equal |
+| `best` | all weight on the model with the lowest MSE over the last 52 origins (26 for sales) |
+| `top3` | equal weights on the three best recent models (forecast pooling, Kourentzes et al., 2019) |
+| `inv_mse` | proportional to 1 / recent MSE (Bates & Granger, 1969) |
+| `hedge` | exponential weights on discounted cumulative squared error |
+| `stack` | non-negative least squares on the recent window, rescaled to sum to 1 |
 
-    O --> Y
-    Y --> AG
-```
+### Intervals (90%)
 
----
+| Name | How |
+|---|---|
+| `normal` | forecast ± 1.645 × RMS of recent errors |
+| `split_raw` | rolling split conformal on absolute errors, pooled across series |
+| `split` | the same on absolute error divided by the series' trailing volatility |
+| `aci` | adaptive conformal inference (Gibbs & Candès, 2021) on top of `split`, one alpha per series |
+| `mondrian` | `split`, calibrated separately for "stress" and normal rows |
 
-## ✨ Features
+"Stress" means VIX above 30 at the origin for stocks, and a holiday target
+week for sales. Both are known when the forecast is made, which is what
+keeps the Mondrian version valid.
 
-<table>
-<tr>
-<td>
+### Evaluation
 
-### 📈 Stock Forecasting
-- LSTM / GRU deep networks
-- Temporal Fusion Transformer (TFT)
-- XGBoost gradient boosting
-- Prophet seasonal decomposition
-- Multi-horizon: 1D / 1W / 1M / 1Q
-- Confidence intervals
-- Regime detection
+- Point accuracy: RMSE and MAE in log units, WAPE in levels, and MSE of
+  volatility-scaled errors relative to the baseline (`rel_mse`, below 1 is better).
+- Diebold-Mariano test with the Harvey-Leybourne-Newbold correction, on losses
+  averaged across series at each origin, with Newey-West lags for overlapping horizons.
+- Model Confidence Set (Hansen, Lunde & Nason, 2011), T-max statistic,
+  stationary bootstrap, 90% level.
+- Intervals: coverage, average width and interval score (Gneiting & Raftery, 2007),
+  overall and split by regime.
 
-</td>
-<td>
+## Results
 
-### 💼 Sales Forecasting
-- Daily/Weekly/Monthly/Quarterly
-- Walmart, Rossmann, Favorita datasets
-- Holiday & promotion effects
-- Store-level granularity
-- Hierarchical reconciliation
-- Causal feature discovery
+### Stocks
 
-</td>
-</tr>
-<tr>
-<td>
+Scaled MSE relative to the random walk (12,672 to 12,744 forecasts per horizon):
 
-### 🤖 AI Ensemble System
-- 7-model weighted ensemble
-- Adaptive weight adjustment
-- Out-of-bag validation
-- Model confidence scoring
-- Uncertainty quantification
-- Bayesian model averaging
+| Method | h = 1 | h = 5 | h = 21 |
+|---|---|---|---|
+| avg: equal | 0.994 | 0.996 | **0.985** |
+| avg: inverse MSE | 0.994 | 0.996 | 0.986 |
+| Theta | 1.000 | 0.999 | 0.993 |
+| ridge | 0.996 | 1.002 | 1.006 |
+| MLP | 0.999 | 1.008 | 1.004 |
+| avg: hedge | 0.996 | 1.001 | 1.015 |
+| avg: pick best | 1.001 | 1.011 | 1.026 |
+| drift | 1.001 | 1.009 | 1.032 |
+| LightGBM | 0.997 | 1.017 | 1.061 |
 
-</td>
-<td>
+None of the improvements over the random walk is significant at 5% (the
+equal average gets p = 0.07, 0.30 and 0.16 at the three horizons). The
+random walk is inside the Model Confidence Set at every horizon. The two
+things that are significant point the other way: LightGBM at 21 days is 6%
+worse than the random walk (p = 0.002), and "pick best", hedge, top-3, stacking and
+LightGBM are all significantly worse than the plain average at 21 days
+(p ≤ 0.001). "Pick best" and LightGBM are the only methods dropped from the
+confidence set.
 
-### 🧠 Explainable AI
-- SHAP TreeExplainer & DeepExplainer
-- LIME local interpretations
-- Feature importance ranking
-- Waterfall & force plots
-- Business narrative generation
-- Non-technical explanations
+Direction accuracy is easy to misread. The equal average calls the sign of
+the 21-day move right 58.2% of the time, which sounds good until you notice
+that these stocks went up over 60.0% of 21-day windows in the sample.
+"Always predict up" would have done better.
 
-</td>
-</tr>
-<tr>
-<td>
+![Relative MSE by year](results/figures/stocks_by_year.png)
 
-### ⚠️ Risk Analytics
-- Value at Risk (VaR 95/99%)
-- Conditional VaR (CVaR/ES)
-- Historical & Parametric methods
-- Maximum Drawdown analysis
-- Sharpe & Sortino ratios
-- Beta & Correlation matrices
+Year by year, the average stays close to 1 while LightGBM swings between
+0.88 (2023) and 1.38 (2022). An ML model that only looks good in some years
+is what you would expect if it is fitting noise.
 
-</td>
-<td>
+### Sales
 
-### 📰 News Intelligence
-- FinBERT financial NLP
-- Real-time news ingestion
-- Bullish/Bearish scoring
-- Sentiment time-series
-- Event impact detection
-- Ticker-level sentiment
+Scaled MSE relative to the level-adjusted seasonal naive (2,745 to 3,060 forecasts per horizon):
 
-</td>
-</tr>
-<tr>
-<td>
+| Method | h = 1 | h = 4 | h = 8 |
+|---|---|---|---|
+| LightGBM | 0.953 | 0.866 | **0.928** |
+| ridge | 0.930 | 0.871 | 1.227 |
+| avg: median | **0.928** | 0.874 | 1.247 |
+| avg: inverse MSE | 0.950 | **0.805** | 1.395 |
+| MLP | 0.991 | 0.975 | 1.190 |
+| avg: equal | 1.195 | 1.200 | 1.619 |
+| Theta | 3.26 | 4.10 | 5.67 |
+| ETS | 3.28 | 4.12 | 5.67 |
+| random walk | 4.07 | 4.29 | 6.44 |
 
-### 💬 AI Copilot
-- Natural language Q&A
-- Report generation
-- Risk explanation
-- Investment thesis builder
-- LangChain RAG pipeline
-- Chat history persistence
+LightGBM is the most consistent model, and the only one that is not worse
+than seasonal naive at 8 weeks. Its gain is significant at 4 weeks (p = 0.014)
+and not at 1 or 8 weeks. With only 77 origins the tests have little power,
+and at 8 weeks seasonal naive still has the lowest WAPE (4.73% against 4.83%).
+So for this data, a well-built seasonal naive is a strong baseline and the ML
+models add a modest improvement on top.
 
-</td>
-<td>
+ETS and Theta have no seasonal component here (two years of weekly data are
+not enough to fit one), so they serve as the "ignores the calendar" reference.
 
-### 🔍 Anomaly Detection
-- Isolation Forest
-- Variational Autoencoder
-- LSTM Autoencoder
-- Statistical process control
-- Market crash early warning
-- Revenue drop alerts
+### When does weighting help?
 
-</td>
-</tr>
-</table>
+![Simulation vs measured](results/figures/combination_vs_spread.png)
 
----
+In the simulation, six forecasters with correlated errors (ρ = 0.7) differ
+in skill by a spread *s* (the log of the worst model's error sd over the
+best's). When *s* is near zero, inverse-MSE weights are as good as the equal
+average, while picking the recent best is about 33% worse because it chases
+noise. From about *s* = 0.4 on, both estimated schemes win, and the gap
+grows quickly.
 
-## 🛠️ Technology Stack
+The measured spread is 0.004 to 0.03 for the stocks and 0.74 to 0.97 for
+Walmart. The sales points sit close to the simulated curve: inverse-MSE
+weights reach 0.80, 0.67 and 0.86 of the equal average's MSE at 1, 4 and 8
+weeks, against 0.65 to 0.79 in the simulation at the same spread. The 8-week
+point does worse than simulated, probably because the newest error the weights
+can see is eight weeks old.
 
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                    TECHNOLOGY STACK                                  │
-├─────────────────────────────────────────────────────────────────────┤
-│  BACKEND           FastAPI · Uvicorn · Pydantic · SQLAlchemy        │
-│  ML/DL             PyTorch · TensorFlow · scikit-learn · XGBoost    │
-│  TIME SERIES       Prophet · NeuralForecast · Darts · pmdarima      │
-│  NLP               Transformers · FinBERT · LangChain · OpenAI      │
-│  DATA              Pandas · Polars · NumPy · TA-Lib                 │
-│  DATABASES         PostgreSQL · TimescaleDB · Redis · ChromaDB      │
-│  VISUALIZATION     Streamlit · Plotly · Dash                        │
-│  MLOPS             MLflow · DVC · Optuna · Ray Tune                 │
-│  INFRA             Docker · Docker Compose · GitHub Actions         │
-│  MONITORING        Prometheus · Grafana · Sentry                    │
-│  SECURITY          JWT · RBAC · OAuth2 · Rate Limiting              │
-│  TESTING           PyTest · Coverage · Hypothesis                   │
-└─────────────────────────────────────────────────────────────────────┘
-```
+![Average inverse-MSE weights](results/figures/combination_weights.png)
 
----
+The weights show the same thing directly. For stocks they never move far
+from 1/7. For sales they put about 0.2 each on seasonal naive, ridge,
+LightGBM and the MLP and push the three non-seasonal models down to 0.06 to 0.07.
 
-## 📊 Performance Benchmarks
+My practical takeaway: inverse-MSE weighting was never clearly worse than
+equal weights in either dataset or in the simulation, while "pick the best"
+and stacking were often worse. If you have to choose one combiner without
+knowing the data, inverse-MSE seems the safer default.
 
-| Model | AAPL RMSE | TSLA RMSE | MSFT RMSE | MAPE |
-|-------|-----------|-----------|-----------|------|
-| LSTM | 2.34 | 8.91 | 1.87 | 1.8% |
-| GRU | 2.41 | 9.12 | 1.92 | 1.9% |
-| TFT | **1.89** | **7.43** | **1.54** | **1.4%** |
-| XGBoost | 2.67 | 10.23 | 2.11 | 2.1% |
-| Prophet | 3.12 | 12.45 | 2.87 | 2.8% |
-| **Ensemble** | **1.71** | **6.98** | **1.41** | **1.2%** |
+### Intervals
 
-| Sales Model | RMSE | MAE | MAPE | R² |
-|-------------|------|-----|------|----|
-| Prophet | 1243 | 891 | 4.2% | 0.91 |
-| XGBoost | 987 | 712 | 3.1% | 0.94 |
-| LightGBM | 934 | 678 | 2.9% | 0.95 |
-| TFT | 812 | 591 | 2.4% | 0.97 |
-| **Ensemble** | **743** | **534** | **2.1%** | **0.98** |
+![Coverage in stress periods](results/figures/coverage_stress.png)
 
----
+At 1-step horizons (point forecast = the baseline):
 
-## ⚡ Quick Start
+| Interval | Stocks, all | Stocks, VIX > 30 | Sales, all | Sales, holiday weeks |
+|---|---|---|---|---|
+| Gaussian | 92.3% | 75.5% | 91.1% | 77.8% |
+| conformal, raw | 89.5% | 70.5% | 88.4% | 73.8% |
+| conformal, vol-scaled | 90.0% | 80.6% | 90.6% | 80.4% |
+| adaptive conformal | 90.0% | 81.4% | 90.7% | 81.3% |
+| Mondrian conformal | 89.8% | 87.5% | 90.4% | 90.2% |
+
+The stress rows are a small slice (526 stock forecasts per horizon, 225
+store-weeks at h = 1), but the pattern is the same in both domains and at
+longer horizons. Scaling by recent volatility fixes part of the problem.
+ACI barely improves on that, because a single miss only moves alpha a little
+and a sell-off is over within a few weeks. Calibrating inside the regime
+fixes most of it. The VIX does not tell you which way prices will go, but it
+does tell you how wide the band should be.
+
+![Rolling coverage](results/figures/rolling_coverage.png)
+
+For stocks the vol-scaled band also has the lowest interval score (0.103
+against 0.112 for the Gaussian band at h = 1). For sales it goes the other
+way: the raw and Gaussian bands have the better interval score at every
+horizon (0.30 against 0.39 at 8 weeks, where the scaled bands over-cover at
+95%). Store sales volatility is dominated by the holiday spikes, so a
+trailing volatility estimate is a noisy scale for them. If I only cared about
+sales I would use raw conformal with a separate holiday calibration.
+
+![Example forecasts](results/figures/examples.png)
+
+## Limitations
+
+- The stock universe is 18 large tech and tech-adjacent names. Survivorship
+  bias doesn't matter much for the question here (relative accuracy of
+  methods), but the drift and direction numbers would look different on a
+  broad index.
+- Prices are split-adjusted and not dividend-adjusted.
+- The Walmart data covers only 143 weeks, so the sales tests have far less
+  power than the stock tests. A longer dataset (M5, Favorita) would be the
+  obvious next step.
+- No hyperparameter search. Every setting is fixed in the code. That
+  keeps the walk-forward honest, but some models could probably do a bit better.
+- The MLP results depend somewhat on the random seed. I only report seed 0.
+
+## Running it
 
 ```bash
-# 1. Clone repository
-git clone https://github.com/yourusername/Stock-Price-Sales-Forecasting-Engine.git
-cd Stock-Price-Sales-Forecasting-Engine
+pip install -e ".[app,dev]"   # or: pip install -r requirements.txt
 
-# 2. Start with Docker Compose
-docker-compose up -d
-
-# 3. Run database migrations
-docker-compose exec backend alembic upgrade head
-
-# 4. Launch Streamlit dashboard
-docker-compose exec frontend streamlit run frontend/streamlit/app.py
-
-# 5. Open dashboard
-open http://localhost:8501
+make test                     # 13 tests, including look-ahead checks
+make stocks                   # ~4 min on 2 cores
+make sales                    # ~1 min
+make sim figures              # simulation + all figures
+make app                      # Streamlit browser for the backtest
 ```
 
----
+`python scripts/run_experiment.py --domain stocks --quick` runs a 3-ticker
+version in about 30 seconds. `make data` downloads fresh data instead of
+using `data/raw/`.
 
-## 🔧 Installation
+The Streamlit app reads the committed result files. It lets you pick a
+series, horizon, point forecast and interval method, plots the out-of-sample
+forecasts with their bands, and shows the latest live forecast (the last
+origin has no realised value yet).
 
-### Prerequisites
+## Layout
 
-```bash
-Python 3.11+
-Docker & Docker Compose
-PostgreSQL 16+
-Redis 7+
-Node.js 20+ (optional, for docs)
+```
+src/fcengine/
+  data.py        downloading and loading the CSVs
+  panel.py       both problems in one format (wide frame of log levels + calendar)
+  features.py    features for the global models, and the base forecast they correct
+  models.py      the seven models
+  backtest.py    walk-forward loop
+  combine.py     combination methods
+  conformal.py   interval methods and interval score
+  evaluate.py    metrics, Diebold-Mariano, Model Confidence Set
+scripts/         run_experiment.py, simulate_combination.py, make_figures.py
+app/             Streamlit app
+tests/           unit tests (look-ahead, intervals, the statistical tests)
+results/         tables (csv), forecasts and intervals (parquet), figures
 ```
 
-### Local Development Setup
-
-```bash
-# Clone
-git clone https://github.com/yourusername/Stock-Price-Sales-Forecasting-Engine.git
-cd Stock-Price-Sales-Forecasting-Engine
-
-# Create virtual environment
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Copy environment template
-cp .env.example .env
-# Edit .env with your API keys
-
-# Initialize database
-python scripts/init_db.py
-
-# Download datasets
-python scripts/download_datasets.py
-
-# Start backend
-uvicorn backend.main:app --reload --port 8000
-
-# Start frontend (new terminal)
-streamlit run frontend/streamlit/app.py --server.port 8501
-
-# Start MLflow
-mlflow ui --port 5000
-```
-
-### Environment Variables
-
-```bash
-# .env.example
-DATABASE_URL=postgresql://user:password@localhost:5432/forecasting_db
-REDIS_URL=redis://localhost:6379
-ALPHA_VANTAGE_API_KEY=your_key_here
-FINNHUB_API_KEY=your_key_here
-OPENAI_API_KEY=your_key_here
-SECRET_KEY=your-secret-key-here
-MLFLOW_TRACKING_URI=http://localhost:5000
-ENVIRONMENT=development
-```
-
----
-
-## 📦 Dataset Guide
-
-See [dataset_download_guide.md](datasets/dataset_download_guide.md) for complete instructions.
-
-| Dataset | Source | Size | Use Case |
-|---------|--------|------|----------|
-| Stock Prices | Yahoo Finance API | Dynamic | Stock forecasting |
-| Walmart Sales | Kaggle | 421 MB | Retail forecasting |
-| Rossmann Sales | Kaggle | 38 MB | Store sales |
-| Favorita Grocery | Kaggle | 5.7 GB | SKU-level forecasting |
-| FRED Macro | Federal Reserve | Dynamic | Economic indicators |
-| Financial News | NewsAPI / Finnhub | Dynamic | Sentiment analysis |
-
----
-
-## 📡 API Documentation
-
-Base URL: `http://localhost:8000/api/v1`
-
-### Authentication
-```http
-POST /auth/login
-Content-Type: application/json
-
-{"username": "admin", "password": "password"}
-```
-
-### Stock Endpoints
-```http
-GET  /stocks/{ticker}/forecast?horizon=30d
-GET  /stocks/{ticker}/history?period=1y
-GET  /stocks/{ticker}/risk-metrics
-POST /stocks/batch-forecast
-GET  /stocks/{ticker}/anomalies
-```
-
-### Sales Endpoints
-```http
-GET  /sales/forecast?store_id=1&horizon=30d
-POST /sales/upload-dataset
-GET  /sales/performance-metrics
-GET  /sales/{dataset}/trends
-```
-
-### Portfolio Endpoints
-```http
-POST /portfolio/optimize
-GET  /portfolio/efficient-frontier
-POST /portfolio/simulate
-GET  /portfolio/risk-metrics
-```
-
-### AI Copilot
-```http
-POST /ai/chat
-GET  /ai/report/{stock}
-GET  /ai/explain/{model}/{prediction_id}
-```
-
-Full API reference: [docs/api_reference.md](docs/api_reference.md)
-
----
-
-## 🎨 Dashboard
-
-<img src="executive_dashboard.png" alt="Executive Dashboard" width="100%"/>
-
-<table>
-<tr>
-<td width="50%"><img src="stock_forecaster.png" alt="Stock Forecaster" width="100%"/></td>
-<td width="50%"><img src="model_arena.png" alt="Model Arena" width="100%"/></td>
-</tr>
-</table>
-
-The premium Streamlit dashboard features 10 specialized views:
-
-1. **Executive Dashboard** – KPI cards, market overview, top movers
-2. **Stock Forecaster** – Interactive multi-model predictions
-3. **Sales Forecaster** – Retail/e-commerce demand forecasting
-4. **Portfolio Builder** – Efficient frontier, allocation optimizer
-5. **Risk Center** – VaR, CVaR, drawdown analysis
-6. **AI Insights** – SHAP explanations, model interpretability
-7. **News Intelligence** – Sentiment trends, event timeline
-8. **Anomaly Detector** – Crash early warning system
-9. **Model Arena** – Side-by-side model comparison
-10. **AI Copilot** – Natural language financial assistant
-
----
-
-## 🔄 MLOps Pipeline
-
-```mermaid
-graph LR
-    A[Data Collection] --> B[Feature Engineering]
-    B --> C[Model Training]
-    C --> D[MLflow Tracking]
-    D --> E[Model Evaluation]
-    E --> F{Performance OK?}
-    F -->|Yes| G[Model Registry]
-    F -->|No| H[Hyperparameter Tuning]
-    H --> C
-    G --> I[Staging Deployment]
-    I --> J[A/B Testing]
-    J --> K[Production Deployment]
-    K --> L[Prometheus Monitoring]
-    L --> M[Drift Detection]
-    M -->|Drift Detected| C
-```
-
----
-
-## 🚀 Deployment
-
-### Docker Compose (Recommended)
-```bash
-docker-compose -f docker-compose.prod.yml up -d
-```
-
-### Railway
-```bash
-railway login
-railway init
-railway up
-```
-
-### AWS ECS
-```bash
-cd infra/terraform
-terraform init
-terraform plan
-terraform apply
-```
-
-Full deployment guide: [docs/deployment.md](docs/deployment.md)
-
----
-
-## 🧪 Testing
-
-```bash
-# Run all tests
-pytest tests/ -v --cov=backend --cov-report=html
-
-# Unit tests only
-pytest tests/unit/ -v
-
-# Integration tests
-pytest tests/integration/ -v
-
-# Model accuracy tests
-pytest tests/models/ -v
-
-# Load testing
-locust -f tests/load/locustfile.py
-```
-
----
-
-## 🗺️ Roadmap
-
-- [x] Core forecasting engine (LSTM, GRU, TFT, XGBoost, Prophet)
-- [x] Ensemble system with adaptive weighting
-- [x] Risk analytics (VaR, CVaR, Sharpe, Sortino)
-- [x] FinBERT sentiment integration
-- [x] AI Copilot with LangChain
-- [x] Anomaly detection (Isolation Forest, LSTM Autoencoder)
-- [x] Portfolio optimization (MPT, Efficient Frontier)
-- [x] MLflow experiment tracking
-- [x] Docker containerization
-- [x] Premium Streamlit dashboard
-- [ ] GraphQL API layer
-- [ ] Real-time WebSocket price streaming
-- [ ] Options pricing models (Black-Scholes, Monte Carlo)
-- [ ] Crypto asset support
-- [ ] Federated learning for privacy-preserving forecasting
-- [ ] Mobile app (React Native)
-- [ ] AlphaFold-inspired architecture for market structure
-- [ ] Reinforcement learning trading agent (DQN/PPO)
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
-
-```bash
-# Fork → Clone → Branch → Commit → PR
-git checkout -b feature/your-feature
-git commit -m "feat: add amazing feature"
-git push origin feature/your-feature
-```
-
----
-
-## 📄 License
-
-This project is licensed under the **MIT License** – see [LICENSE](LICENSE) for details.
-
----
-
-## 🙏 Acknowledgments
-
-- [Temporal Fusion Transformer Paper](https://arxiv.org/abs/1912.09363) – Bryan Lim et al.
-- [FinBERT](https://arxiv.org/abs/1908.10063) – ProsusAI
-- [NeuralForecast](https://github.com/Nixtla/neuralforecast) – Nixtla
-- [Darts](https://github.com/unit8co/darts) – Unit8
-
----
-
-<div align="center">
-
-**Built with ❤️ for the open-source community**
-
-⭐ Star this repo if you find it useful!
-
-[![GitHub Stars](https://img.shields.io/github/stars/yourusername/Stock-Price-Sales-Forecasting-Engine?style=social)](https://github.com)
-
-</div>
+The tests worth reading are the look-ahead ones in `tests/test_engine.py`. They
+change data after an origin and check that nothing produced at or before
+that origin changes: model forecasts, combination weights and intervals.
+
+## References
+
+- Assimakopoulos, V. & Nikolopoulos, K. (2000). The theta model: a decomposition approach to forecasting. *International Journal of Forecasting*, 16(4).
+- Bates, J. M. & Granger, C. W. J. (1969). The combination of forecasts. *Operational Research Quarterly*, 20(4).
+- Claeskens, G., Magnus, J. R., Vasnev, A. L. & Wang, W. (2016). The forecast combination puzzle: a simple theoretical explanation. *International Journal of Forecasting*, 32(3).
+- Diebold, F. X. & Mariano, R. S. (1995). Comparing predictive accuracy. *Journal of Business & Economic Statistics*, 13(3).
+- Gibbs, I. & Candès, E. (2021). Adaptive conformal inference under distribution shift. *NeurIPS 2021*.
+- Gneiting, T. & Raftery, A. E. (2007). Strictly proper scoring rules, prediction, and estimation. *Journal of the American Statistical Association*, 102(477).
+- Hansen, P. R., Lunde, A. & Nason, J. M. (2011). The model confidence set. *Econometrica*, 79(2).
+- Harvey, D., Leybourne, S. & Newbold, P. (1997). Testing the equality of prediction mean squared errors. *International Journal of Forecasting*, 13(2).
+- Kourentzes, N., Barrow, D. & Petropoulos, F. (2019). Another look at forecast selection and combination: evidence from forecast pooling. *International Journal of Production Economics*, 209.
+- Politis, D. N. & Romano, J. P. (1994). The stationary bootstrap. *Journal of the American Statistical Association*, 89(428).
+- Smith, J. & Wallis, K. F. (2009). A simple explanation of the forecast combination puzzle. *Oxford Bulletin of Economics and Statistics*, 71(3).
+- Vovk, V., Gammerman, A. & Shafer, G. (2005). *Algorithmic Learning in a Random World*. Springer.
+
+## License
+
+MIT

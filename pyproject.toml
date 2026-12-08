@@ -1,67 +1,43 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "stock-price-sales-forecasting-engine"
-version = "2.0.0"
-description = "Enterprise AI forecasting platform combining deep learning, gradient boosting, and generative AI for stock price and sales prediction"
+name = "fcengine"
+version = "0.3.0"
+description = "Walk-forward study of forecast combination and conformal intervals on stock prices and retail sales"
 readme = "README.md"
 license = { file = "LICENSE" }
-requires-python = ">=3.11"
+requires-python = ">=3.10"
+authors = [{ name = "Aranya Ghosh" }]
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "scipy>=1.11",
+    "scikit-learn>=1.4",
+    "lightgbm>=4.0",
+    "statsmodels>=0.14",
+    "torch>=2.1",
+    "joblib>=1.3",
+    "pyarrow>=14",
+    "matplotlib>=3.8",
+]
 
-[tool.black]
-line-length = 100
-target-version = ["py311"]
-include = '\.pyi?$'
-exclude = '''
-/(
-    \.git
-  | \.venv
-  | venv
-  | build
-  | dist
-  | datasets
-  | ml/model_registry
-)/
-'''
+[project.optional-dependencies]
+app = ["streamlit>=1.40", "plotly>=5.20"]
+dev = ["pytest>=8", "ruff>=0.5"]
 
-[tool.ruff]
-line-length = 100
-target-version = "py311"
-exclude = [".git", ".venv", "venv", "build", "dist", "datasets", "ml/model_registry"]
-
-[tool.ruff.lint]
-select = ["E", "F", "W", "I", "N", "UP", "B"]
-ignore = ["E501", "B008"]
-
-[tool.mypy]
-python_version = "3.11"
-ignore_missing_imports = true
-disallow_untyped_defs = false
-warn_return_any = false
-warn_unused_ignores = true
-exclude = ["tests/", "ml/experiments/"]
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-python_files = "test_*.py"
-python_classes = "Test*"
-python_functions = "test_*"
-asyncio_mode = "auto"
-addopts = "-v --strict-markers"
-markers = [
-    "unit: Unit tests",
-    "integration: Integration tests",
-    "e2e: End-to-end tests",
-    "slow: Slow-running tests",
-]
+pythonpath = ["src"]
 
-[tool.coverage.run]
-source = ["backend"]
-omit = ["*/tests/*", "*/__init__.py", "*/migrations/*"]
+[tool.ruff]
+line-length = 110
+target-version = "py310"
 
-[tool.coverage.report]
-exclude_lines = [
-    "pragma: no cover",
-    "raise NotImplementedError",
-    "if TYPE_CHECKING:",
-    "if __name__ == .__main__.:",
-]
-fail_under = 80
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E741", "B905"]

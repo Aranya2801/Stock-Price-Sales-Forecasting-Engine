@@ -1,0 +1,54 @@
+{
+  "domain": "stocks",
+  "series": [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOG",
+    "META",
+    "TSLA",
+    "NFLX",
+    "ADBE",
+    "CRM",
+    "INTU",
+    "ACN",
+    "QCOM",
+    "LRCX",
+    "TSM",
+    "SAP",
+    "RMD",
+    "DELL",
+    "UBER"
+  ],
+  "n_origins": 752,
+  "first_origin": "2012-01-03",
+  "last_origin": "2026-12-04",
+  "horizons": [
+    1,
+    5,
+    21
+  ],
+  "models": [
+    "naive",
+    "drift",
+    "ets",
+    "theta",
+    "ridge",
+    "lgbm",
+    "mlp"
+  ],
+  "combiners": [
+    "mean",
+    "median",
+    "best",
+    "top3",
+    "inv_mse",
+    "hedge",
+    "stack"
+  ],
+  "baseline": "naive",
+  "target_dates": [
+    "2026-12-04"
+  ],
+  "runtime_s": 213
+}
